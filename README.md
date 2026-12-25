@@ -4,7 +4,7 @@ One question a day for Portaldot wallets. You answer with one transaction from y
 
 - **Cost of an answer:** the network fee, about 0.02 POT. Nothing is locked, nothing is paid to us, and there is no prize.
 - **Contract:** [`contracts/src/ShowOfHands.sol`](contracts/src/ShowOfHands.sol), The address is in `deployments/mainnet.json` once it is live.
-- **Status:** not deployed on mainnet yet.
+- **Status:** rehearsed on the Portaldot V3 testnet ([`deployments/testnet.json`](deployments/testnet.json)), where an answer cost 0.0207 POT. Not on mainnet yet.
 
 ## How it works
 

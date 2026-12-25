@@ -1,0 +1,10 @@
+{
+  "contract": "ShowOfHands",
+  "net": "testnet",
+  "chainId": 420420777,
+  "address": "0x0853f15A63DEf74D8Bf84724C4782351868Cb015",
+  "transaction": "0xe4c2118749ed48f20b2e3bfaf7ac7a17908df9f755b3bab69a2b115b74a9ee2c",
+  "block": 1047891,
+  "launch": "2026-12-25",
+  "deployedAt": "2026-12-25T08:03:26.918Z"
+}
