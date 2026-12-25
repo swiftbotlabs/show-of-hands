@@ -8,7 +8,7 @@ Page: <URL>
 
 ## What you need
 
-- A wallet with a little POT. An answer costs about <FEE> POT in network fee, and 0.1 POT always has to stay in the account.
+- A wallet with a little POT. An answer costs about 0.02 POT in network fee, and 0.1 POT always has to stay in the account.
 - On a phone: the Portaldot Wallet app. On a computer: Portaldot Wallet or MetaMask in your browser.
 
 Nothing is locked, nothing goes to us, and there is no prize. You can look at the results without a wallet.
