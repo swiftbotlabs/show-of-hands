@@ -3,15 +3,15 @@
 One question a day for Portaldot wallets. You answer with one transaction from your own wallet, and anyone can recount the result.
 
 - **Cost of an answer:** the network fee, about 0.02 POT. Nothing is locked, nothing is paid to us, and there is no prize.
-- **Contract:** [`contracts/src/ShowOfHands.sol`](contracts/src/ShowOfHands.sol), 219 bytes on chain. The address is in `deployments/mainnet.json` once it is live.
+- **Contract:** [`contracts/src/ShowOfHands.sol`](contracts/src/ShowOfHands.sol), The address is in `deployments/mainnet.json` once it is live.
 - **Status:** not deployed on mainnet yet.
 
 ## How it works
 
 1. The page shows today's question from [`src/questions.mjs`](src/questions.mjs).
 2. You pick an answer and sign `answer(question, choice)` with Portaldot Wallet or MetaMask.
-3. The contract adds one to a counter and emits `Answer(who, question, choice)`.
-4. Every visitor's browser reads those events from the public explorer and counts them. Only a wallet's first answer to a question counts.
+3. The contract adds one to a counter and emits `Answer(who, question, choice)`. It accepts a wallet that signs for itself, not another contract.
+4. Every visitor's browser reads the answers and counts them: calls signed in Portaldot Wallet from the public explorer, the ones from MetaMask from the node's logs. Only a wallet's first answer to a question counts.
 
 The counter is created when the contract is deployed. That matters on Portaldot: a call that creates a new storage slot locks 0.77 POT of the caller's money for good, but rewriting an existing slot locks nothing.
 

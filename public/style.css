@@ -43,3 +43,4 @@ footer { padding-block: 20px 32px; border-top: 1px solid var(--line); font-size:
 @media (min-width: 640px) { .options { grid-template-columns: 1fr 1fr; } .wallets { display: flex; flex-wrap: wrap; } .how dl { grid-template-columns: 1fr 1fr; gap: 26px 36px; } }
 @media (prefers-reduced-motion: no-preference) { .hand svg { transition: transform .16s ease-out; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.older-q:disabled { cursor: progress; }

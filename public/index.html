@@ -13,6 +13,7 @@
 <meta name="soh-net" content="%NET%">
 <meta name="soh-contract" content="%CONTRACT%">
 <meta name="soh-launch" content="%LAUNCH%">
+<meta name="soh-block" content="%BLOCK%">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -26,7 +27,7 @@
     <p id="q-day" class="q-day">Today's question</p>
     <h1 id="q-text" tabindex="-1">One question a day for Portaldot wallets</h1>
     <p id="q-source" class="q-source" hidden>Raised in <a target="_blank" rel="noopener" href="https://portaldot.discourse.group/">this forum thread</a>.</p>
-    <fieldset class="options" id="options"><legend class="sr">Your answer</legend></fieldset>
+    <fieldset class="options" id="options" aria-labelledby="q-text"></fieldset>
     <div id="sign" class="sign">
       <div id="wallets" class="wallets"></div>
       <div id="accounts" class="accounts"></div>
@@ -50,7 +51,7 @@
     <dl>
       <div><dt>One wallet, one hand</dt><dd>Only your first answer to a question counts. One person can still own several wallets, so read the count as wallets, not people.</dd></div>
       <div><dt>Nobody keeps the tally</dt><dd>Your browser counts the answers from the chain each time you open the page. We run no database.</dd></div>
-      <div><dt>The contract is tiny</dt><dd>It adds one to a counter and writes your answer to the chain. It has no owner and can't hold POT.</dd></div>
+      <div><dt>The contract is tiny</dt><dd>It adds one to a counter and writes your answer to the chain. It has no owner, and answering never sends it any POT.</dd></div>
       <div><dt>No POT yet?</dt><dd>Portaldot's own bridge brings WPOT over from BSC: <a target="_blank" rel="noopener" href="https://bridge.portaldot.dev">bridge.portaldot.dev</a>. We never ask for a seed phrase.</dd></div>
     </dl>
     <p id="contract-line" class="fine" hidden><span id="s-wallets">…</span> different wallets have answered so far. Contract: <code id="contract"></code>. <a href="ShowOfHands.sol.txt">Read the source</a>.</p>

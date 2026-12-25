@@ -15,13 +15,13 @@ const K = '0x' + 'ab'.repeat(20), abi = new Interface(['event Answer(address ind
 const today = new Date().toISOString().slice(0, 10), launch = new Date(Date.now() - 2 * C.DAY).toISOString().slice(0, 10); // question 3 is today's
 const tmp = mkdtempSync(join(tmpdir(), 'soh-'));
 const build = (dir, ...a) => execFileSync('node', ['scripts/build.mjs', '--out', join(tmp, dir), ...a], { stdio: ['ignore', 'ignore', 'inherit'] });
-build('open', '--contract', K, '--launch', launch); build('closed');
+build('open', '--contract', K, '--launch', launch, '--block', '50'); build('closed', '--closed');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain' };
 const srv = createServer((q, r) => { try { const p = q.url.split('?')[0]; const f = join(tmp, p.endsWith('/') ? p + 'index.html' : p); r.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream' }); r.end(readFileSync(f)); } catch { r.writeHead(404); r.end(); } }).listen(0);
 const base = `http://127.0.0.1:${srv.address().port}`;
 let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n} ${c ? '' : x}`); };
 const evmOf = i => '0x' + (i + 1).toString(16).padStart(40, '0');
-let block = 100; const event = (who, q, c, ms = Date.now() - 3_600_000) => { const l = abi.encodeEventLog('Answer', [who, q, c]); block++; return { indexer: { blockHeight: block, blockTime: ms, eventIndex: 1, extrinsicIndex: 1 }, args: [{ name: 'contract', value: K }, { name: 'data', value: l.data }, { name: 'topics', value: l.topics }] }; };
+let block = 100; const event = (who, q, c, ms = Date.now() - 3_600_000) => { const l = abi.encodeEventLog('Answer', [who, q, c]); block++; return { ms, address: K, topics: l.topics, data: l.data, blockNumber: '0x' + block.toString(16) }; };
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true, args: ['--no-sandbox'] });
 /** A page whose explorer answers come from `state`. */
@@ -29,9 +29,9 @@ async function open(path, state, { init, wallet, viewport = { width: 390, height
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, reducedMotion: 'reduce' }), p = await ctx.newPage(); p.errors = [];
   p.on('pageerror', e => p.errors.push(e.message)); p.on('console', m => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && p.errors.push(m.text()));
   await ctx.route(/portaldot\.dev/, r => {
-    const u = r.request().url(); if (state.down) return r.fulfill({ status: 503, body: 'no' });
-    if (u.includes('/events?')) return r.fulfill({ json: { items: [...state.events].reverse() } });
-    const x = u.match(/extrinsics\/(\d+)-/); if (x) return r.fulfill({ status: 404, body: '' }); // as for MetaMask answers
+    const u = r.request().url(); if (state.down) return r.fulfill({ status: 503, body: 'no', headers: { 'access-control-allow-origin': '*' } });
+    if (r.request().method() === 'POST') { state.reads = (state.reads || 0) + 1; return r.fulfill({ json: r.request().postDataJSON().map(({ id, method, params: [p] }) => ({ id, result: method === 'eth_blockNumber' ? '0x' + (block + 5).toString(16) : method === 'eth_getLogs' ? state.events : { timestamp: '0x' + Math.floor(state.events.find(e => e.blockNumber === p).ms / 1000).toString(16) } })) }); }
+    if (u.includes('/extrinsics?')) return r.fulfill({ json: { items: [] } });
     const a = u.match(/accounts\/([^/]+)\/transfers/); if (a) return r.fulfill({ json: { items: state.bridged.has(a[1]) ? [{ from: C.BRIDGE_PAYOUT, to: a[1], balance: '550000000000000', isNativeAsset: true, indexer: { blockHeight: 5, blockTime: Date.parse('2026-12-20T10:00:00Z') } }] : [] } });
     return r.abort();
   });
@@ -68,31 +68,43 @@ const tests = {
     }
   },
   async explorerDown() {
-    const p = await open('/open/', { down: true, events: [], bridged: new Set() }); await p.waitForFunction(() => /did not answer/.test(document.getElementById('results-note').textContent));
-    ok('explorer down: no made-up zero', !(await p.locator('.row').count())); ok('explorer down: no errors', !p.errors.length, p.errors.join(' | ')); await p.context().close();
+    const p = await open('/open/', { down: true, events: [], bridged: new Set() }); await p.waitForFunction(() => /could not be read/.test(document.getElementById('results-note').textContent));
+    ok('chain down: no made-up zero, and no signing', !(await p.locator('.row').count()) && !(await p.isVisible('#sign'))); ok('explorer down: no errors', !p.errors.length, p.errors.join(' | ')); await p.context().close();
   },
   async metamask() {
     const me = evmOf(40), state = { events: crowd(5, 3), bridged: new Set([C.evmToSs58(me)]) };
-    const p = await open('/open/', state, { init: { arg: { me, chain: '0x' + C.NETS.mainnet.chainId.toString(16) }, fn: ({ me, chain }) => { window.calls = []; let on = '0x1'; window.ethereum = { request: async ({ method, params }) => { window.calls.push([method, params]); switch (method) { case 'eth_requestAccounts': return [me]; case 'eth_chainId': return on; case 'wallet_switchEthereumChain': throw Object.assign(new Error('unknown chain'), { code: 4902 }); case 'wallet_addEthereumChain': on = chain; return null; case 'eth_sendTransaction': if (window.refuse) throw Object.assign(new Error('User rejected'), { code: 4001 }); return '0x' + '9'.repeat(64); case 'eth_getTransactionReceipt': return { status: '0x1' }; } } }; } } });
+    const p = await open('/open/', state, { init: { arg: { me, chain: '0x' + C.NETS.mainnet.chainId.toString(16) }, fn: ({ me, chain }) => { window.calls = []; let on = '0x1'; window.ethereum = { request: async ({ method, params }) => { window.calls.push([method, params]); switch (method) { case 'eth_requestAccounts': return [me]; case 'eth_chainId': return on; case 'wallet_switchEthereumChain': throw Object.assign(new Error('unknown chain'), { code: 4902 }); case 'wallet_addEthereumChain': on = chain; return null; case 'eth_sendTransaction': if (window.refuse) throw Object.assign(new Error('User rejected'), { code: 4001 }); return '0x' + '9'.repeat(64); case 'eth_getTransactionReceipt': return window.hold ? null : { status: window.fails ? '0x0' : '0x1' }; } } }; } } });
     await p.waitForSelector('.hand'); const go = p.getByRole('button', { name: 'Answer with MetaMask' });
     await go.click(); ok('MetaMask: asks for an answer first', /Pick an answer/.test(await p.textContent('#msg')));
     await p.locator('.option').nth(1).click(); await p.evaluate(() => { window.refuse = true; }); await go.click(); await p.waitForFunction(() => /cancelled/.test(document.getElementById('msg').textContent)); ok('MetaMask: a refusal is said plainly', true);
     if (SHOTS) await p.screenshot({ path: join(SHOTS, 'picked-phone.png') });
-    await p.evaluate(() => { window.refuse = false; }); await go.click(); await p.waitForFunction(() => /in a block/.test(document.getElementById('msg').textContent), null, { timeout: 15_000 });
+    await p.evaluate(() => { window.refuse = false; window.fails = true; }); await go.click(); await p.waitForFunction(() => /went out, but it failed/.test(document.getElementById('msg').textContent), null, { timeout: 15_000 });
+    ok('MetaMask: a failed, paid transaction is not called a cancel', !/cancelled|Nothing was sent/.test(await p.textContent('#msg'))); ok('the choice survives an error', await p.locator('.option input').nth(1).isChecked());
+    await p.evaluate(() => { window.fails = false; window.hold = true; }); await p.check('#only-bridged'); await go.click(); await p.waitForFunction(() => /Waiting for the block/.test(document.getElementById('msg').textContent));
+    ok('while signing: question and answer cannot be changed', (await p.locator('.option input:enabled').count()) === 0 && (await p.locator('.older-q:enabled').count()) === 0);
+    await p.evaluate(() => { window.hold = false; }); await p.waitForFunction(() => /in a block/.test(document.getElementById('msg').textContent), null, { timeout: 15_000 });
     const tx = (await p.evaluate(() => window.calls.filter(c => c[0] === 'eth_sendTransaction').at(-1)))[1][0];
     ok('MetaMask: the right call, no POT sent', tx.to === K && tx.from === me && BigInt(tx.value) === 0n && tx.data === C.answerCalldata(3, 2), JSON.stringify(tx));
-    ok('MetaMask: does not claim the count before the explorer has it', (await p.locator('.hand').count()) === 5); ok('MetaMask: shows the last bridge arrival', /20 December, with 5\.5 POT/.test(await p.textContent('#arrival')), await p.textContent('#arrival'));
-    state.events.push(event(me, 3, 2, Date.now())); await p.waitForSelector('.hand.mine', { timeout: 15_000 }); ok('MetaMask: my hand is up', /Your hand is up/.test(await p.textContent('#msg')) && !(await p.isVisible('#sign')));
+    ok('MetaMask: does not claim the count before the chain read has it', !(await p.locator('.hand.mine').count())); ok('MetaMask: shows the last bridge arrival', /20 December, with 5\.5 POT/.test(await p.textContent('#arrival')), await p.textContent('#arrival'));
+    state.events.push(event(me, 3, 2, Date.now())); await p.waitForSelector('.hand.mine', { timeout: 15_000 }); ok('after an answer the iBridge view is off again', !(await p.isChecked('#only-bridged')) && /^6 wallets answered\. /.test(await p.textContent('#results-note')), await p.textContent('#results-note')); ok('MetaMask: my hand is up', /Your hand is up/.test(await p.textContent('#msg')) && !(await p.isVisible('#sign')));
     if (SHOTS) await p.screenshot({ path: join(SHOTS, 'answered-phone.png'), fullPage: true }); await p.reload(); await p.waitForSelector('.hand.mine'); ok('after a reload it is still known, and signing stays closed', !(await p.isVisible('#sign')));
     ok('MetaMask: no errors', !p.errors.length, p.errors.join(' | ')); await p.context().close();
+  },
+  async nodeGoesDown() {
+    const me = evmOf(60), state = { events: crowd(4, 3), bridged: new Set() };
+    const p = await open('/open/', state, { init: { arg: { me, chain: '0x' + C.NETS.mainnet.chainId.toString(16) }, fn: ({ me, chain }) => { window.sentTx = 0; window.ethereum = { request: async ({ method }) => { if (method === 'eth_sendTransaction') window.sentTx++; return { eth_requestAccounts: [me], eth_chainId: chain, wallet_switchEthereumChain: null, eth_sendTransaction: '0x' + '8'.repeat(64), eth_getTransactionReceipt: { status: '0x1' } }[method]; } }; } } });
+    await p.waitForSelector('.hand'); await p.locator('.option').nth(0).click(); state.down = true; await p.getByRole('button', { name: 'Answer with MetaMask' }).click();
+    await p.waitForFunction(() => /in a block/.test(document.getElementById('msg').textContent), null, { timeout: 15_000 }); await p.waitForTimeout(6_000);
+    ok('chain down after sending: still says it is in a block, one transaction, no second try offered', /in a block/.test(await p.textContent('#msg')) && (await p.evaluate(() => window.sentTx)) === 1 && !(await p.isVisible('#sign')), await p.textContent('#msg'));
+    ok('chain down after sending: no errors', !p.errors.length, p.errors.join(' | ')); await p.context().close();
   },
   async portaldotWallet() {
     const a = '5Fk9m8YXKTMbpdbkYeL5MtPRhtxe5ZwkJWu5SRmqTNFYCMe1', b = C.evmToSs58(evmOf(50)), state = { events: crowd(3, 3), bridged: new Set() };
     const wallet = `let linked=false;export async function prepare(ws,account,evm,contract,data){window.calls.push(['prepare',account,evm,contract,data]);return linked?{linked,fee:200000000000n,free:500000000000000n,minimum:10000000000000n}:{linked,fee:109000000000n}}export async function send(p,account){window.calls.push([p.linked?'answer':'link',account]);linked=true}`;
-    const p = await open('/open/', state, { wallet, init: { arg: [a, b], fn: list => { window.calls = []; window.injectedWeb3 = { 'portaldot-wallet': { enable: async () => ({ accounts: { get: async () => [{ address: list[1], name: 'Other' }, { address: list[0], name: 'Main' }] }, signer: {} }) } }; } } });
+    const p = await open('/open/', state, { wallet, init: { arg: [a, b], fn: list => { window.calls = []; window.said = []; addEventListener('DOMContentLoaded', () => new MutationObserver(() => window.said.push(document.getElementById('msg').textContent)).observe(document.getElementById('msg'), { childList: true, characterData: true, subtree: true })); window.injectedWeb3 = { 'portaldot-wallet': { enable: async () => ({ accounts: { get: async () => [{ address: list[1], name: 'Other' }, { address: list[0], name: 'Main' }] }, signer: {} }) } }; } } });
     await p.waitForSelector('.hand'); await p.locator('.option').nth(3).click(); await p.getByRole('button', { name: 'Answer with Portaldot Wallet' }).click(); await p.getByRole('button', { name: /Main/ }).click();
     await p.waitForFunction(() => window.calls.some(c => c[0] === 'answer')); const calls = await p.evaluate(() => window.calls);
-    ok('Portaldot Wallet: links the account once, then answers', calls.map(c => c[0]).join() === 'prepare,link,prepare,answer', calls.map(c => c[0]).join());
+    ok('Portaldot Wallet: names the answer before signing', (await p.evaluate(() => window.said)).some(t => /You are answering "Nothing, it was easy"/.test(t))); ok('Portaldot Wallet: links the account once, then answers', calls.map(c => c[0]).join() === 'prepare,link,prepare,answer', calls.map(c => c[0]).join());
     ok('Portaldot Wallet: chosen account, contract and data are right', calls[2][1] === a && calls[2][2] === C.ss58ToEvm(a) && calls[2][3] === K && calls[2][4] === C.answerCalldata(3, 4)); ok('Portaldot Wallet: no errors', !p.errors.length, p.errors.join(' | ')); await p.context().close();
   },
 };

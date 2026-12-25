@@ -14,18 +14,25 @@ contract ShowOfHandsTest is Test {
         choice = uint8(bound(choice, 1, 4));
         vm.expectEmit(true, true, false, true, address(s));
         emit Answer(who, question, choice);
-        vm.prank(who);
+        vm.prank(who, who);
         s.answer(question, choice);
         assertEq(s.total(), 2);
     }
 
+    function test_refusesOtherContracts() public {
+        vm.expectRevert(ShowOfHands.NotAWallet.selector);
+        s.answer(1, 1); // the test contract is not the signer
+    }
+
     function testFuzz_refusesBadChoice(uint8 choice) public {
         vm.assume(choice == 0 || choice > 4);
+        vm.prank(tx.origin, tx.origin);
         vm.expectRevert(ShowOfHands.BadAnswer.selector);
         s.answer(1, choice);
     }
 
     function test_refusesQuestionZero() public {
+        vm.prank(tx.origin, tx.origin);
         vm.expectRevert(ShowOfHands.BadAnswer.selector);
         s.answer(0, 1);
     }
@@ -36,7 +43,7 @@ contract ShowOfHandsTest is Test {
         assertEq(uint256(vm.load(address(s), slot0)), 1);
         vm.record();
         for (uint32 q = 1; q <= 5; ++q) {
-            vm.prank(address(uint160(q)));
+            vm.prank(address(uint160(q)), address(uint160(q)));
             s.answer(q, 1);
         }
         (, bytes32[] memory writes) = vm.accesses(address(s));
@@ -45,8 +52,9 @@ contract ShowOfHandsTest is Test {
         assertEq(s.total(), 6);
     }
 
-    function test_cannotHoldFunds() public {
-        vm.deal(address(this), 2 ether);
+    function test_answeringTakesNoMoney() public {
+        vm.deal(tx.origin, 2 ether);
+        vm.startPrank(tx.origin, tx.origin);
         (bool a,) = address(s).call{value: 1}(abi.encodeCall(s.answer, (1, 1)));
         (bool b,) = address(s).call{value: 1}("");
         assertFalse(a);

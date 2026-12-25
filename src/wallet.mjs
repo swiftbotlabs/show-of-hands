@@ -34,14 +34,19 @@ export async function prepare(ws, account, evm, contract, data) {
   return { fee: info.partialFee.toBigInt(), free: state.data.free.toBigInt(), minimum: api.consts.balances.existentialDeposit.toBigInt(), linked, tx };
 }
 
+/** An error after the wallet signed: the fee may be spent, so the page must not call it a cancel. */
+export class AfterSend extends Error { sent = true; }
+
 /** Asks the wallet to sign, sends, and resolves when the answer is in a block. */
 export function send(prepared, account, signer) {
   return new Promise((resolve, reject) => {
-    let unsub = null;
+    let unsub = null, timer = null;
+    const fail = m => { clearTimeout(timer); unsub?.(); reject(new AfterSend(m)); };
     prepared.tx.signAndSend(account, { signer }, r => {
-      if (r.dispatchError) { unsub?.(); reject(new Error('the network rejected the answer')); return; }
-      if (r.isError) { unsub?.(); reject(new Error('the network dropped the answer')); return; }
-      if (r.status.isInBlock || r.status.isFinalized) { unsub?.(); resolve(r.txHash.toHex()); }
+      timer ??= setTimeout(() => fail('no block after two minutes. Look at the transaction in your wallet before you try again'), 120_000);
+      if (r.dispatchError) return fail('the transaction ran but failed, so nothing was counted. The network keeps the fee');
+      if (r.isError) return fail('the network dropped the transaction, so nothing was counted');
+      if (r.status.isInBlock || r.status.isFinalized) { clearTimeout(timer); unsub?.(); resolve(r.txHash.toHex()); }
     }).then(u => { unsub = u; }, reject);
   });
 }

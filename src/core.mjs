@@ -50,18 +50,27 @@ export function ss58ToEvm(s) {
 /** Questions that are open at `now`, newest first. `launch` is the UTC midnight of day 0. */
 export const openQuestions = (questions, launch, now) => questions.filter(q => launch + q.day * DAY <= now).sort((a, b) => b.day - a.day);
 
-/** Answers to known questions from explorer events, oldest first. Only the first answer of a wallet to a question counts. */
-export function readAnswers(events, contract, questions) {
-  const want = String(contract).toLowerCase(), size = new Map(questions.map(q => [q.id, q.options.length])), seen = new Set(), out = [];
-  for (const e of [...events].sort((a, b) => a.indexer.blockHeight - b.indexer.blockHeight || a.indexer.eventIndex - b.indexer.eventIndex)) {
-    const arg = n => e.args?.find(a => a.name === n)?.value, topics = arg('topics');
-    if (String(arg('contract')).toLowerCase() !== want || !Array.isArray(topics) || topics.length !== 3 || topics[0] !== ANSWER_TOPIC) continue;
-    const who = '0x' + topics[1].slice(26).toLowerCase(), question = Number(BigInt(topics[2])), choice = Number(BigInt(arg('data')));
-    if (!size.has(question) || choice < 1 || choice > size.get(question) || seen.has(who + question)) continue;
-    seen.add(who + question);
-    out.push({ who, question, choice, ms: Number(e.indexer.blockTime), block: Number(e.indexer.blockHeight), extrinsic: `${e.indexer.blockHeight}-${e.indexer.extrinsicIndex}` });
+/** One record per wallet and question: the oldest. `records` are { who, account, question, choice, ms, block, link }. */
+export function firstAnswers(records, questions) {
+  const size = new Map(questions.map(q => [q.id, q.options.length])), seen = new Set(), out = [];
+  for (const r of [...records].sort((a, b) => a.block - b.block)) {
+    if (!size.has(r.question) || r.choice < 1 || r.choice > size.get(r.question) || seen.has(r.who + r.question)) continue;
+    seen.add(r.who + r.question); out.push(r);
   }
   return out;
+}
+/** An answer signed in Portaldot Wallet: a successful revive.call to the contract. The signer is the wallet. */
+export function readCall(x, contract) {
+  const arg = n => x?.call?.args?.find(a => a.name === n)?.value, data = String(arg('data') || '');
+  if (x?.isSuccess !== true || x.call.section !== 'revive' || x.call.method !== 'call' || String(arg('dest')).toLowerCase() !== contract.toLowerCase()) return null;
+  if (data.length !== 138 || data.slice(0, 10) !== ANSWER_SELECTOR || !ss58ToId(x.signer)) return null;
+  return { who: ss58ToEvm(x.signer), account: x.signer, question: Number(BigInt('0x' + data.slice(10, 74))), choice: Number(BigInt('0x' + data.slice(74))), ms: Number(x.indexer.blockTime), block: Number(x.indexer.blockHeight), link: `/#/extrinsics/${x.indexer.blockHeight}-${x.indexer.extrinsicIndex}` };
+}
+/** An answer sent from MetaMask: an Answer log of the contract. The contract only accepts a wallet that signs for itself. */
+export function readLog(l, contract) {
+  if (String(l?.address).toLowerCase() !== contract.toLowerCase() || l.topics?.length !== 3 || l.topics[0] !== ANSWER_TOPIC || l.removed) return null;
+  const who = '0x' + l.topics[1].slice(26).toLowerCase(), block = Number(BigInt(l.blockNumber));
+  return { who, account: evmToSs58(who), question: Number(BigInt(l.topics[2])), choice: Number(BigInt(l.data)), ms: null, block, link: `/#/blocks/${block}` };
 }
 export const wallets = answers => new Set(answers.map(a => a.who)).size;
 export function tally(answers, question) {
@@ -93,23 +102,43 @@ export async function getJson(url, fetchImpl = fetch) {
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
 }
-/** Pages through an explorer list, newest first, until `since` (ms). Says so when it had to stop early. */
+/** An explorer list, newest first, back to `since` (ms). `complete` is false when it was cut at `maxPages`. */
 async function pages(url, since, fetchImpl, maxPages) {
-  const all = [];
+  const items = [];
   for (let page = 0; page < maxPages; page++) {
     const d = await getJson(`${url}page=${page}&page_size=100`, fetchImpl);
     if (!Array.isArray(d.items)) throw new Error('explorer: no list');
-    all.push(...d.items);
-    if (d.items.length < 100 || Number(d.items.at(-1).indexer.blockTime) < since) return all;
+    items.push(...d.items);
+    if (d.items.length < 100 || Number(d.items.at(-1).indexer.blockTime) < since) return { items, complete: true };
   }
-  throw new Error('explorer: list too long'); // never show a count that misses answers
+  return { items, complete: false };
 }
-export const fetchAnswers = async (net, contract, questions, since, fetchImpl = fetch) =>
-  readAnswers(await pages(`${net.api}/events?section=revive&method=ContractEmitted&`, since, fetchImpl, 100), contract, questions);
-export const fetchDeliveries = async (net, account, since, fetchImpl = fetch) =>
-  deliveries(await pages(`${net.api}/accounts/${encodeURIComponent(account)}/transfers?`, since, fetchImpl, 10), account);
-/** The Portaldot account behind an answer: the signer of its transaction, or the EVM account when it came from MetaMask. */
-export async function answerAccount(net, answer, fetchImpl = fetch) {
-  const x = await getJson(`${net.api}/extrinsics/${answer.extrinsic}`, fetchImpl).catch(() => null);
-  return x?.signer && ss58ToEvm(x.signer) === answer.who ? x.signer : evmToSs58(answer.who);
+async function rpc(url, calls, fetchImpl) {
+  const r = await fetchImpl(url, { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify(calls.map(([method, params], id) => ({ jsonrpc: '2.0', id, method, params }))), signal: AbortSignal.timeout(20_000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const j = await r.json(), by = new Map((Array.isArray(j) ? j : [j]).map(x => [x.id, x]));
+  return calls.map((_, id) => { const x = by.get(id); if (!x || x.error || x.result == null) throw new Error(`node: ${x?.error?.message || 'no answer'}`); return x.result; });
 }
+const hex = n => '0x' + n.toString(16), SPAN = 50_000;
+/**
+ * All counted answers. Two sources, because neither has everything: the explorer lists calls signed in Portaldot Wallet, the
+ * node's logs list the ones from MetaMask. Both ask for our contract or for signed calls only, so events of other contracts
+ * cannot push answers out. A source that fails makes the whole read fail: a number that misses answers is worse than none.
+ */
+export async function fetchAnswers(net, contract, questions, { block, since }, fetchImpl = fetch) {
+  const wallet = async () => { const l = await pages(`${net.api}/extrinsics?section=revive&method=call&`, since, fetchImpl, 100); return { ...l, items: l.items.map(x => readCall(x, contract)).filter(Boolean) }; };
+  const evm = async () => {
+    if (!net.evmRpc) return [];
+    const [head] = await rpc(net.evmRpc, [['eth_blockNumber', []]], fetchImpl), ranges = [];
+    for (let a = block; a <= Number(head); a += SPAN) ranges.push([a, Math.min(a + SPAN - 1, Number(head))]);
+    const logs = []; for (const [a, b] of ranges) logs.push(...(await rpc(net.evmRpc, [['eth_getLogs', [{ address: contract, topics: [ANSWER_TOPIC], fromBlock: hex(a), toBlock: hex(b) }]]], fetchImpl))[0]);
+    const got = logs.map(l => readLog(l, contract)).filter(Boolean), blocks = [...new Set(got.map(g => g.block))], time = new Map();
+    for (let i = 0; i < blocks.length; i += 100) { const part = blocks.slice(i, i + 100), r = await rpc(net.evmRpc, part.map(n => ['eth_getBlockByNumber', [hex(n), false]]), fetchImpl); part.forEach((n, k) => time.set(n, Number(BigInt(r[k].timestamp)) * 1000)); }
+    return got.map(g => ({ ...g, ms: time.get(g.block) }));
+  };
+  const [w, e] = await Promise.all([wallet(), evm()]);
+  return { answers: firstAnswers([...w.items, ...e], questions), complete: w.complete };
+}
+/** iBridge deliveries to an account, newest first. Looks at the 1,000 newest transfers of the account. */
+export const fetchDeliveries = async (net, account, fetchImpl = fetch) =>
+  deliveries((await pages(`${net.api}/accounts/${encodeURIComponent(account)}/transfers?`, 0, fetchImpl, 10)).items, account);
