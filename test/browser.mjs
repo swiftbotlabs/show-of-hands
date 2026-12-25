@@ -17,7 +17,8 @@ const tmp = mkdtempSync(join(tmpdir(), 'soh-'));
 const build = (dir, ...a) => execFileSync('node', ['scripts/build.mjs', '--out', join(tmp, dir), ...a], { stdio: ['ignore', 'ignore', 'inherit'] });
 build('open', '--contract', K, '--launch', launch, '--block', '50'); build('closed', '--closed');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain' };
-const srv = createServer((q, r) => { try { const p = q.url.split('?')[0]; const f = join(tmp, p.endsWith('/') ? p + 'index.html' : p); r.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream' }); r.end(readFileSync(f)); } catch { r.writeHead(404); r.end(); } }).listen(0);
+const HEAD = Object.fromEntries(readFileSync(join(tmp, 'open/_headers'), 'utf8').split('\n/fonts')[0].split('\n').slice(1).filter(Boolean).map(l => { const i = l.indexOf(':'); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }).filter(([k]) => k !== 'Strict-Transport-Security')); // the tests run over http
+const srv = createServer((q, r) => { try { const p = q.url.split('?')[0]; const f = join(tmp, p.endsWith('/') ? p + 'index.html' : p); r.writeHead(200, { ...HEAD, 'content-type': TYPES[extname(f)] || 'application/octet-stream' }); r.end(readFileSync(f)); } catch { r.writeHead(404); r.end(); } }).listen(0);
 const base = `http://127.0.0.1:${srv.address().port}`;
 let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log(`${c ? 'ok  ' : 'FAIL'} ${n} ${c ? '' : x}`); };
 const evmOf = i => '0x' + (i + 1).toString(16).padStart(40, '0');
@@ -66,6 +67,21 @@ const tests = {
       }
       ok(`${n}: no errors`, !p.errors.length, p.errors.join(' | ')); await p.context().close();
     }
+  },
+  async policy() {
+    const p = await open('/open/', { events: crowd(1, 3), bridged: new Set() }); await p.waitForSelector('.hand');
+    const r = await p.evaluate(async () => {
+      const hits = []; document.addEventListener('securitypolicyviolation', e => hits.push(e.effectiveDirective));
+      const s = document.createElement('script'); s.textContent = 'window.inline = 1'; document.body.append(s);
+      const x = document.createElement('script'); x.src = 'https://example.com/x.js'; document.body.append(x);
+      const i = document.createElement('img'); i.src = 'https://example.com/x.png'; document.body.append(i);
+      const f = document.createElement('iframe'); f.src = 'https://example.com/'; document.body.append(f);
+      const sent = await fetch('https://example.com/').then(() => 'sent', () => 'blocked'); await new Promise(r => setTimeout(r, 300));
+      return { hits, sent, inline: window.inline };
+    });
+    ok('policy: inline and foreign scripts, pictures, frames and connections are blocked', r.sent === 'blocked' && !r.inline && ['script-src-elem', 'img-src', 'frame-src', 'connect-src'].every(d => r.hits.includes(d)), JSON.stringify(r)); await p.context().close();
+    const ctx = await browser.newContext(), o = await ctx.newPage(); await o.route('http://outer.test/', r => r.fulfill({ contentType: 'text/html', body: `<iframe src="${base}/open/"></iframe>` })); await o.goto('http://outer.test/'); await o.waitForTimeout(800);
+    ok('policy: the page cannot be framed by another site', !(await Promise.all(o.frames().slice(1).map(f => f.locator('#q-text').count().catch(() => 0)))).some(Boolean)); await ctx.close();
   },
   async explorerDown() {
     const p = await open('/open/', { down: true, events: [], bridged: new Set() }); await p.waitForFunction(() => /could not be read/.test(document.getElementById('results-note').textContent));

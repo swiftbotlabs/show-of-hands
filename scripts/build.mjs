@@ -19,8 +19,12 @@ const ESBUILD = process.env.ESBUILD || (existsSync(join(ROOT, 'node_modules/.bin
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
 cpSync(join(ROOT, 'public'), OUT, { recursive: true });
 cpSync(join(ROOT, 'contracts/src/ShowOfHands.sol'), join(OUT, 'ShowOfHands.sol.txt'));
-const html = readFileSync(join(ROOT, 'public/index.html'), 'utf8').replace('%CONNECT%', [N.api, N.ws, N.evmRpc].filter(Boolean).join(' ')).replace('%NET%', net).replace('%CONTRACT%', contract).replace('%LAUNCH%', launch && `${launch}T00:00:00Z`).replace('%BLOCK%', block);
-if (/%[A-Z]+%/.test(html)) throw new Error('a placeholder is left in index.html');
+// one policy, sent twice: as a header (the only place where frame-ancestors works) and in the page, in case a host drops the header
+const connect = [N.api, N.ws, N.evmRpc].filter(Boolean).join(' '), CSP = `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src ${connect}; base-uri 'none'; form-action 'none'`;
+const headers = readFileSync(join(ROOT, 'public/_headers'), 'utf8').replace('%CSP%', CSP);
+const html = readFileSync(join(ROOT, 'public/index.html'), 'utf8').replace('%CSP%', CSP).replace('%NET%', net).replace('%CONTRACT%', contract).replace('%LAUNCH%', launch && `${launch}T00:00:00Z`).replace('%BLOCK%', block);
+if (/%[A-Z]+%/.test(html + headers)) throw new Error('a placeholder is left');
+writeFileSync(join(OUT, '_headers'), headers);
 writeFileSync(join(OUT, 'index.html'), html);
 for (const [f, extra] of [['page', ['--external:./wallet.js']], ['wallet', []]]) {
   execFileSync(ESBUILD, [join(ROOT, 'src', `${f}.mjs`), '--bundle', '--minify', '--format=esm', '--platform=browser', '--target=es2022', '--legal-comments=none', `--outfile=${join(OUT, `${f}.js`)}`, ...extra], { stdio: ['ignore', 'ignore', 'inherit'] });
