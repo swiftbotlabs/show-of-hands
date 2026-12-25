@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Show of Hands · one question a day on Portaldot</title>
+<meta name="description" content="One question a day for Portaldot wallets. Answer from your own wallet, see how everyone else did, and recount it yourself.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src %CONNECT%; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#ffd21f">
+<meta property="og:title" content="Show of Hands: one question a day on Portaldot">
+<meta property="og:description" content="Answer from your own wallet. Every hand is a transaction anyone can recount.">
+<meta name="soh-net" content="%NET%">
+<meta name="soh-contract" content="%CONTRACT%">
+<meta name="soh-launch" content="%LAUNCH%">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" class="sprite" aria-hidden="true"><symbol id="hand" viewBox="0 0 24 32"><path d="M5.2 13V6.6a1.7 1.7 0 0 1 3.4 0V3.4a1.7 1.7 0 0 1 3.4 0v-.7a1.7 1.7 0 0 1 3.4 0v1.6a1.7 1.7 0 0 1 3.4 0V17l1.3-2.1a1.75 1.75 0 0 1 3 1.8l-3.4 6.6c-.5 1-1.3 1.8-2.2 2.3V32H7.6v-5.8C6 25 5.2 23.2 5.2 21z"/></symbol></svg>
+<a class="skip" href="#q-text">Skip to the question</a>
+<header class="top"><span class="brand"><svg viewBox="0 0 24 32" aria-hidden="true"><use href="#hand"/></svg>Show of Hands</span><a href="#how">How it works</a></header>
+<main>
+  <section class="ask" aria-labelledby="q-text">
+    <p id="q-day" class="q-day">Today's question</p>
+    <h1 id="q-text" tabindex="-1">One question a day for Portaldot wallets</h1>
+    <p id="q-source" class="q-source" hidden>Raised in <a target="_blank" rel="noopener" href="https://portaldot.discourse.group/">this forum thread</a>.</p>
+    <fieldset class="options" id="options"><legend class="sr">Your answer</legend></fieldset>
+    <div id="sign" class="sign">
+      <div id="wallets" class="wallets"></div>
+      <div id="accounts" class="accounts"></div>
+      <p id="no-wallet" class="hint" hidden>No wallet found here. On a phone, open this page in the browser inside your Portaldot Wallet app. On a computer, use a browser with Portaldot Wallet or MetaMask.</p>
+      <p class="hint">One small transaction from your own wallet. You pay only the network fee, about 0.02 POT, and nothing is locked. Your address and answer stay public for good. There is no prize.</p>
+    </div>
+    <p id="msg" class="msg" role="status"></p>
+    <p id="arrival" class="hint"></p>
+    <noscript><p class="msg bad">This page needs JavaScript to read the answers from the chain.</p></noscript>
+  </section>
+
+  <section id="count" class="count" aria-labelledby="count-h">
+    <div class="count-head"><h2 id="count-h">Hands up</h2><p id="results-note" aria-live="polite"></p></div>
+    <div id="results" class="results"></div>
+    <label class="switch"><input type="checkbox" id="only-bridged"> Only wallets that came in over iBridge</label>
+    <div id="older-wrap" hidden><h2>All questions</h2><p class="hint">Every question stays open.</p><div id="older" class="older"></div></div>
+  </section>
+
+  <section class="how" id="how">
+    <h2>How it works</h2>
+    <dl>
+      <div><dt>One wallet, one hand</dt><dd>Only your first answer to a question counts. One person can still own several wallets, so read the count as wallets, not people.</dd></div>
+      <div><dt>Nobody keeps the tally</dt><dd>Your browser counts the answers from the chain each time you open the page. We run no database.</dd></div>
+      <div><dt>The contract is tiny</dt><dd>It adds one to a counter and writes your answer to the chain. It has no owner and can't hold POT.</dd></div>
+      <div><dt>No POT yet?</dt><dd>Portaldot's own bridge brings WPOT over from BSC: <a target="_blank" rel="noopener" href="https://bridge.portaldot.dev">bridge.portaldot.dev</a>. We never ask for a seed phrase.</dd></div>
+    </dl>
+    <p id="contract-line" class="fine" hidden><span id="s-wallets">…</span> different wallets have answered so far. Contract: <code id="contract"></code>. <a href="ShowOfHands.sol.txt">Read the source</a>.</p>
+  </section>
+</main>
+<footer>By Swift Bot Labs. A community app, not an official Portaldot vote.</footer>
+<script src="page.js" type="module"></script>
+</body>
+</html>
