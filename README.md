@@ -3,8 +3,8 @@
 One question a day for Portaldot wallets. You answer with one transaction from your own wallet, and anyone can recount the result.
 
 - **Cost of an answer:** the network fee, about 0.02 POT. Nothing is locked, nothing is paid to us, and there is no prize.
-- **Contract:** [`contracts/src/ShowOfHands.sol`](contracts/src/ShowOfHands.sol), The address is in `deployments/mainnet.json` once it is live.
-- **Status:** rehearsed on the Portaldot V3 testnet ([`deployments/testnet.json`](deployments/testnet.json)), where an answer cost 0.0207 POT. Not on mainnet yet.
+- **Contract:** [`contracts/src/ShowOfHands.sol`](contracts/src/ShowOfHands.sol). Its mainnet address goes into `deployments/mainnet.json` at launch; that file does not exist yet.
+- **Status:** not on mainnet yet, and the page takes no answers until it is. Rehearsed on the Portaldot V3 testnet ([`deployments/testnet.json`](deployments/testnet.json)), where an answer signed by a script cost 0.0207 POT.
 
 ## How it works
 
@@ -29,23 +29,28 @@ node scripts/bridge-example.mjs
 ```
 npm ci
 npm test                       # counting rules
-cd contracts && forge install foundry-rs/forge-std && forge test
-node scripts/build.mjs         # writes dist/
+node scripts/build.mjs         # writes dist/, closed for answers until deployments/mainnet.json exists
 npm run test:browser           # needs Chrome: CHROME=/path/to/chrome
+
+# the contract; needs Foundry with solc 0.8.28 already installed
+(cd contracts && forge install foundry-rs/forge-std && forge test)
 ```
 
 ## Count the wallets yourself
 
 ```
-node scripts/count.mjs
+node scripts/count.mjs --net testnet    # the rehearsal
+node scripts/count.mjs                  # mainnet, works after the launch
 ```
 
-It leaves out our own wallets ([`own-wallets.json`](own-wallets.json)) and any wallet that got POT from them. It also lists groups of wallets that got their first POT from the same sender.
+The one wallet it finds on the testnet is ours, from the rehearsal; it is not on the list below. The script leaves out our own wallets ([`own-wallets.json`](own-wallets.json)) and any wallet that got POT from them. It also lists groups of wallets that got their first POT from the same sender.
 
 ## Limits
 
 - It counts wallets, not people.
-- It depends on the public explorer for reading.
+- It depends on the public explorer and node for reading.
 - This is a community app, not an official Portaldot vote.
+
+[`docs/TUTORIAL.md`](docs/TUTORIAL.md) is the draft of the launch post. Its links are still open.
 
 MIT. By Swift Bot Labs. See [SECURITY.md](SECURITY.md).
