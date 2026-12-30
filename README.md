@@ -5,6 +5,7 @@ One question a day for Portaldot wallets. You answer with one transaction from y
 - **Cost of an answer:** the network fee, about 0.02 POT. Nothing is locked, nothing is paid to us, and there is no prize.
 - **Contract:** [`contracts/src/ShowOfHands.sol`](contracts/src/ShowOfHands.sol), on Portaldot Mainnet V3 at `0x7aff2983e968Cc6B967388D5AA39949dB9A7676d` (block 1724690), recorded in [`deployments/mainnet.json`](deployments/mainnet.json).
 - **Status:** live on mainnet since 2026-12-30. Rehearsed first on the Portaldot V3 testnet ([`deployments/testnet.json`](deployments/testnet.json)), where an answer signed by a script cost 0.0207 POT.
+- **Page:** https://show-of-hands.swiftbotlab.workers.dev
 
 ## How it works
 
@@ -40,7 +41,7 @@ npm run test:browser           # needs Chrome: CHROME=/path/to/chrome
 
 ```
 node scripts/count.mjs --net testnet    # the rehearsal
-node scripts/count.mjs                  # mainnet, works after the launch
+node scripts/count.mjs                  # mainnet
 ```
 
 The one wallet it finds on the testnet is ours, from the rehearsal; it is not on the list below. The script leaves out our own wallets ([`own-wallets.json`](own-wallets.json)) and any wallet that got POT from them. It also lists groups of wallets that got their first POT from the same sender.
@@ -51,6 +52,6 @@ The one wallet it finds on the testnet is ours, from the rehearsal; it is not on
 - It depends on the public explorer and node for reading.
 - This is a community app, not an official Portaldot vote.
 
-[`docs/TUTORIAL.md`](docs/TUTORIAL.md) is the draft of the launch post. Its links are still open.
+[`docs/TUTORIAL.md`](docs/TUTORIAL.md) is the launch post; it is also on the Portaldot forum: https://portaldot.discourse.group/t/topic/703.
 
 MIT. By Swift Bot Labs. See [SECURITY.md](SECURITY.md).

@@ -4,7 +4,7 @@ Show of Hands asks one question a day. You answer from your own wallet, the answ
 
 The first question comes from this forum: **what should the next mainnet campaign count besides bridging?** (https://portaldot.discourse.group/t/topic/685)
 
-Page: <URL>
+Page: https://show-of-hands.swiftbotlab.workers.dev
 
 ## What you need
 
@@ -26,7 +26,7 @@ If you use a contract app for the first time, the page may ask for one extra sig
 
 - Tap any hand to open its transaction on the explorer.
 - Tick "Only wallets that came in over iBridge" to see how bridge users answered.
-- Contract: <CONTRACT>. Source code and a counting script: <REPO>
+- Contract: 0x7aff2983e968Cc6B967388D5AA39949dB9A7676d. Source code and a counting script: https://github.com/swiftbotlabs/show-of-hands
 
 ## Good to know
 
