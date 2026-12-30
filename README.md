@@ -3,8 +3,8 @@
 One question a day for Portaldot wallets. You answer with one transaction from your own wallet, and anyone can recount the result.
 
 - **Cost of an answer:** the network fee, about 0.02 POT. Nothing is locked, nothing is paid to us, and there is no prize.
-- **Contract:** [`contracts/src/ShowOfHands.sol`](contracts/src/ShowOfHands.sol). Its mainnet address goes into `deployments/mainnet.json` at launch; that file does not exist yet.
-- **Status:** not on mainnet yet, and the page takes no answers until it is. Rehearsed on the Portaldot V3 testnet ([`deployments/testnet.json`](deployments/testnet.json)), where an answer signed by a script cost 0.0207 POT.
+- **Contract:** [`contracts/src/ShowOfHands.sol`](contracts/src/ShowOfHands.sol), on Portaldot Mainnet V3 at `0x7aff2983e968Cc6B967388D5AA39949dB9A7676d` (block 1724690), recorded in [`deployments/mainnet.json`](deployments/mainnet.json).
+- **Status:** live on mainnet since 2026-12-30. Rehearsed first on the Portaldot V3 testnet ([`deployments/testnet.json`](deployments/testnet.json)), where an answer signed by a script cost 0.0207 POT.
 
 ## How it works
 
